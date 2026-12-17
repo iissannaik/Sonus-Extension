@@ -1,4 +1,4 @@
-# Mornye Extension Store
+# Sonus Extension Store
 
 ## Submit Your Extension
 
