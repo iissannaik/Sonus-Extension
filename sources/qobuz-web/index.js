@@ -1301,7 +1301,7 @@ function qobuzPreviewURL(track) {
 // resolvePreview, so a search needs no sample lookup per track.
 function deferredPreviewURL(track) {
   var trackID = previewTrackID(track);
-  return trackID ? "mornye-preview:qobuz-web/" + encodeURIComponent(trackID) : "";
+  return trackID ? "sonus-preview:qobuz-web/" + encodeURIComponent(trackID) : "";
 }
 
 function resolvePreview(input) {

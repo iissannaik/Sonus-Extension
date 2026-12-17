@@ -8,7 +8,7 @@
       "display_name": "Sonus Utilities (Python)",
       "version": "1.1.8",
       "description": "For Mornye-Python only: Spotify/Tidal metadata, browser solver and signed-session utility modules (Python runtime).",
-      "download_url": "https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/extensions/utilities.sflx",
+      "download_url": "https://raw.githubusercontent.com/iissannaik/Sonus-Extension/main/extensions/utilities.sflx",
       "sha256": "cf91c517f781f2fe9afa45cec0efba33d8d7d4315e007a820f0b1018eca3cabc",
       "category": "utility",
       "tags": [
