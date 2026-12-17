@@ -9,7 +9,7 @@
     "lyrics_provider",
     "download_provider"
   ],
-  "minAppVersion": "5.3.0",
+  "minAppVersion": "",
   "requiredRuntimeFeatures": [
     "signedSession@3",
     "sessionGrant@1",

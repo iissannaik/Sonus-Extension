@@ -8,7 +8,7 @@
     "metadata_provider",
     "download_provider"
   ],
-  "minAppVersion": "4.9.1",
+  "minAppVersion": "",
   "requiredRuntimeFeatures": [
     "signedSession@1",
     "sessionGrant@1",

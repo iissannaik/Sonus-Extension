@@ -48,7 +48,7 @@ function runtime(settings, respond) {
 test('the manifest allows any self-hosted server and plain HTTP home servers', () => {
   assert.deepEqual(manifest.permissions.network, ['*']);
   assert.equal(manifest.permissions.allowHttp, true);
-  assert.equal(manifest.minAppVersion, '5.3.0');
+  assert.equal(manifest.minAppVersion, '');
 });
 
 test('a password login caches the token and sends the password only to the server', () => {

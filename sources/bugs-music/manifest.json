@@ -17,7 +17,7 @@
   "type": [
     "metadata_provider"
   ],
-  "minAppVersion": "3.0.1",
+  "minAppVersion": "",
   "capabilities": {
     "homeFeed": true,
     "relatedTracks": true

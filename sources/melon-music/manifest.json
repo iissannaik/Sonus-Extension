@@ -22,7 +22,7 @@
   "capabilities": {
     "homeFeed": true
   },
-  "minAppVersion": "3.0.1",
+  "minAppVersion": "",
   "searchBehavior": {
     "enabled": true,
     "primary": false,

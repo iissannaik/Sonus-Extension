@@ -6092,6 +6092,119 @@ function getHomeFeed() {
   }
 }
 
+// ---- Streaming provider ----
+// Resolves a directly playable audio URL without writing a file. Hosts
+// without streaming support ignore it and keep using download(). The media
+// URL expires, and it may refuse bytes until a pre-roll ad could have played:
+// wait_ms carries that wait and headers must accompany the request.
+
+function streamResultFromCandidate(candidate, youtubeURL) {
+  if (!candidate || candidate.error || !candidate.url) return null;
+  var mimeType = String(candidate.mimeType || '').toLowerCase();
+  // A video container would hand video frames to an audio player.
+  if (mimeType.indexOf('video/') === 0) return null;
+  var extension = String(candidate.extension || '');
+  var codec = audioCodecForExtension(extension);
+  if (!codec) return null;
+  return {
+    success: true,
+    url: String(candidate.url),
+    format: extension.replace(/^\./, ''),
+    audio_codec: codec,
+    bit_depth: 0,
+    sample_rate: 0,
+    duration_ms: 0,
+    itag: Number(candidate.itag || 0),
+    mime_type: String(candidate.mimeType || ''),
+    bitrate: Number(candidate.bitrate || 0),
+    client: String(candidate.clientName || ''),
+    // The player must wait this long before the URL serves the full track.
+    wait_ms: Math.max(0, Number(candidate.availableAt || 0) - Date.now()),
+    headers: {
+      'User-Agent': String(candidate.ua || getRandomUserAgent()),
+      'Referer': youtubeURL,
+      'Origin': 'https://www.youtube.com',
+    },
+  };
+}
+
+function getStreamUrl(trackID, quality, options) {
+  var videoID = String(trackID || '').trim();
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoID)) {
+    var fromUrl = extractVideoId(videoID);
+    if (fromUrl) videoID = fromUrl;
+  }
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoID)) {
+    return { success: false, error_message: 'Invalid YouTube video ID', error_type: 'invalid_input' };
+  }
+  var youtubeURL = 'https://music.youtube.com/watch?v=' + videoID;
+  var pageInfo = { visitorData: '', playerUrl: '' };
+  try {
+    pageInfo = getYouTubePageInfo(videoID);
+  } catch (pageError) {
+    L('warn', '[YTMusic] stream page info failed:', String(pageError));
+  }
+
+  var lastError = '';
+  for (var ci = 0; ci < INNERTUBE_CLIENTS.length; ci++) {
+    var client = INNERTUBE_CLIENTS[ci];
+    var candidate;
+    try {
+      candidate = _tryInnerTubeClient(videoID, client, pageInfo);
+    } catch (clientError) {
+      lastError = String(clientError);
+      continue;
+    }
+    if (!candidate || candidate.error) {
+      if (candidate && candidate.error) lastError = String(candidate.error);
+      continue;
+    }
+    var direct = streamResultFromCandidate(candidate, youtubeURL);
+    if (direct) return direct;
+    var alternatives = candidate.alternatives || [];
+    for (var ai = 0; ai < alternatives.length; ai++) {
+      var alternative = streamResultFromCandidate(alternatives[ai], youtubeURL);
+      if (alternative) return alternative;
+    }
+  }
+
+  // The same fallbacks the download path uses, in the same order.
+  try {
+    var cobalt = requestCobaltAudioDownload(youtubeURL);
+    if (cobalt && cobalt.url) {
+      return {
+        success: true, url: cobalt.url,
+        format: String(cobalt.extension || '.opus').replace(/^\./, ''),
+        audio_codec: audioCodecForExtension(cobalt.extension),
+        bit_depth: 0, sample_rate: 0, duration_ms: 0, wait_ms: 0,
+        headers: { 'User-Agent': getAppUserAgent() },
+      };
+    }
+  } catch (cobaltError) {
+    lastError = String(cobaltError);
+  }
+  try {
+    var yt1d = requestYt1dAudioDownload(youtubeURL);
+    if (yt1d && yt1d.url) {
+      return {
+        success: true, url: yt1d.url,
+        format: String(yt1d.extension || '.mp3').replace(/^\./, ''),
+        audio_codec: audioCodecForExtension(yt1d.extension),
+        bit_depth: 0, sample_rate: 0, duration_ms: 0, wait_ms: 0,
+        headers: { 'User-Agent': getAppUserAgent() },
+      };
+    }
+  } catch (yt1dError) {
+    lastError = String(yt1dError);
+  }
+
+  return {
+    success: false,
+    error_message: 'All stream sources failed for video: ' + videoID + (lastError ? ' | ' + lastError : ''),
+    error_type: 'stream_error',
+  };
+}
+
 registerExtension({
   initialize: function (settings) {
     settings = settings || {};
@@ -6374,6 +6487,9 @@ registerExtension({
       downloadCoverUrl,
     );
   },
+
+  // Stream-first hosts call getStreamUrl; older hosts ignore it and download.
+  getStreamUrl: getStreamUrl,
 
   getDownloadUrl: function () {
     return null;

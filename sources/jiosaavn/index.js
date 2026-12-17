@@ -1411,6 +1411,54 @@ function getDownloadUrl(token, quality, options) {
     };
 }
 
+// ---- Streaming provider ----
+// Returns a directly playable URL for the full track instead of writing a
+// file. Hosts without streaming support ignore it and keep using download().
+// `quality` uses the same AAC_* names as the download path; without one the
+// highest offered bitrate (320) is used. A requested bitrate rewrites the CDN
+// URL exactly like getDownloadUrl, so a caller may retry a lower quality when
+// the CDN does not serve that variant.
+function getStreamUrl(token, quality, options) {
+    log.debug('[getStreamUrl] Token: ' + token + ', quality: ' + quality);
+    token = catalogReference(token);
+    if (!token) return { success: false, error_message: 'Invalid JioSaavn track ID', error_type: 'not_found' };
+
+    var track = null;
+    var prepared = options && options.preparedContext && options.preparedContext.track;
+    if (prepared && (String(prepared.id) === token || extractToken(prepared.external_urls) === token)) {
+        track = prepared;
+    }
+    if (!track) {
+        try {
+            track = getSongService(token);
+            cacheDownloadTrack(track, token);
+        } catch (error) {
+            return { success: false, error_message: error.message || String(error), error_type: 'stream_error' };
+        }
+    }
+
+    var baseUrl = mediaUrl(track && track.preview_url);
+    if (!baseUrl) return { success: false, error_message: 'JioSaavn has no playable stream for this track', error_type: 'stream_error' };
+
+    var bitrate = getBitrate(quality || 'AAC_320');
+    if (!bitrate) return { success: false, error_message: 'Unsupported JioSaavn quality', error_type: 'quality_unavailable' };
+    var streamUrl = baseUrl.replace(/_\d+\.mp4(?=[?#]|$)/, '_' + bitrate + '.mp4');
+    log.debug('[getStreamUrl] Stream URL: ' + streamUrl);
+
+    return {
+        success: true,
+        url: streamUrl,
+        format: 'm4a',
+        audio_codec: 'aac',
+        bit_depth: 0,
+        sample_rate: 0,
+        duration_ms: Number(track.duration_ms || 0),
+        isrc: recordingIsrc(track.isrc),
+        headers: { 'User-Agent': UA, 'Referer': REFERER },
+        track: track
+    };
+}
+
 function download(token, quality, outputPath, onProgress, options) {
     log.debug('[download] Starting download for token: ' + token + ', quality: ' + quality);
 
@@ -1689,6 +1737,8 @@ registerExtension({
     getHomeFeed: getHomeFeed,
     enrichTrack: enrichTrack,
     checkAvailability: checkAvailability,
+    // Stream-first hosts call getStreamUrl; older hosts ignore it and download.
+    getStreamUrl: getStreamUrl,
     getDownloadUrl: getDownloadUrl,
     download: download,
     handleUrl: handleUrl // note that handleUrl is "rl" in lowercase as opposed to the official docs
